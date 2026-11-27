@@ -99,6 +99,7 @@ export const NAV: NavGroup[] = [
       { label: "POD Confirmation", href: "/pod" },
       { label: "POD Register", href: "/pod/register" },
       { label: "POD Follow-up", href: "/pod/follow-up" },
+      { label: "Full Vehicle Tracking", href: "/pod/tracking" },
     ],
   },
   {

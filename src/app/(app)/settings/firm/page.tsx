@@ -1,7 +1,7 @@
 import { requireSession } from "@/lib/session";
 import { authorize } from "@/lib/authz";
 import { withTenant } from "@/lib/db";
-import { toNum } from "@/lib/utils";
+import { formatDate, toNum } from "@/lib/utils";
 import { firmImageUrl } from "@/lib/branding";
 import { FirmForm, type FirmFormValues } from "@/components/settings/firm-form";
 
@@ -55,6 +55,10 @@ export default async function FirmSettingsPage() {
     podFollowUpDays: firm.podFollowUpDays ?? 15,
     balanceFollowUpEnabled: firm.balanceFollowUpEnabled ?? true,
     balanceFollowUpDays: firm.balanceFollowUpDays ?? 15,
+    // IST calendar day, yyyy-mm-dd (the date input's format)
+    trackingStartDate: firm.trackingStartDate
+      ? formatDate(firm.trackingStartDate).split("/").reverse().join("-")
+      : "",
     defaultBankPartyId: s(firm.defaultBankPartyId),
     bankName: s(firm.bankName),
     bankAccount: s(firm.bankAccount),

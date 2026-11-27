@@ -37,6 +37,7 @@ export interface FirmFormValues {
   podFollowUpDays: number;
   balanceFollowUpEnabled: boolean;
   balanceFollowUpDays: number;
+  trackingStartDate: string;
   defaultBankPartyId: string;
   bankName: string;
   bankAccount: string;
@@ -307,6 +308,9 @@ export function FirmForm({
           </Field>
           <Field label="Balance Follow-up After (days from last POD entry)">
             <Input type="number" step="1" {...register("balanceFollowUpDays", { valueAsNumber: true })} />
+          </Field>
+          <Field label="Full Vehicle Tracking from (trip date; blank = all trips)">
+            <Input type="date" {...register("trackingStartDate")} />
           </Field>
         </CardContent>
       </Card>

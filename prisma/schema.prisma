@@ -252,6 +252,10 @@ model Firm {
   /// many days after its LAST POD was entered (software entry, not POD date)
   balanceFollowUpEnabled Boolean @default(true)
   balanceFollowUpDays    Int     @default(15)
+  /// Full Vehicle Tracking: the status list (names) — null = the defaults
+  trackingStatuses       Json?
+  /// Full Vehicle Tracking lists chalans / broker slips dated on or after this
+  trackingStartDate      DateTime?
   isActive           Boolean  @default(true)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
@@ -815,6 +819,15 @@ model Chalan {
   // any advances become an open PartyAdvance on the broker
   cancelledAt  DateTime?
   cancelReason String?
+
+  // Full Vehicle Tracking (POD menu): the trip's current status / remark.
+  // Only the tracking screen writes these; history lives in the audit log.
+  trackingStatus        String?
+  trackingRemark        String?
+  trackingUpdatedAt     DateTime?
+  trackingUpdatedById   String?
+  trackingCompletedAt   DateTime?
+  trackingCompletedById String?
 
   lrs      ChalanLr[]
   advances ChalanAdvance[]
@@ -1828,6 +1841,15 @@ model BrokerSlip {
   vPaymentRemarks String?
 
   createdById String?
+  // Full Vehicle Tracking (POD menu): the trip's current status / remark.
+  // Only the tracking screen writes these; history lives in the audit log.
+  trackingStatus        String?
+  trackingRemark        String?
+  trackingUpdatedAt     DateTime?
+  trackingUpdatedById   String?
+  trackingCompletedAt   DateTime?
+  trackingCompletedById String?
+
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?

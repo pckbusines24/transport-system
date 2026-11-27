@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/session";
 import { withTenant } from "@/lib/db";
 import { authorize } from "@/lib/authz";
 import { audit } from "@/lib/audit";
+import { istDayStart } from "@/lib/utils";
 
 const firmSchema = z.object({
   name: z.string().trim().min(1, "Firm name is required"),
@@ -33,6 +34,8 @@ const firmSchema = z.object({
   podFollowUpDays: z.number().int().min(1).max(90).default(15),
   balanceFollowUpEnabled: z.boolean().default(true),
   balanceFollowUpDays: z.number().int().min(0).max(365).default(15),
+  /** Full Vehicle Tracking lists trips dated on/after this (yyyy-mm-dd) */
+  trackingStartDate: z.string().nullish(),
   defaultBankPartyId: z.string().nullish(),
   bankName: z.string().nullish(),
   bankAccount: z.string().nullish(),
@@ -84,6 +87,9 @@ export async function saveFirmSettings(input: unknown): Promise<SaveFirmResult> 
           podFollowUpDays: d.podFollowUpDays,
           balanceFollowUpEnabled: d.balanceFollowUpEnabled,
           balanceFollowUpDays: d.balanceFollowUpDays,
+          trackingStartDate: d.trackingStartDate && /^\d{4}-\d{2}-\d{2}$/.test(d.trackingStartDate)
+            ? istDayStart(d.trackingStartDate)
+            : null,
           defaultBankPartyId: d.defaultBankPartyId || null,
           bankName: d.bankName || null,
           bankAccount: d.bankAccount || null,
