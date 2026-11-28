@@ -30,7 +30,7 @@ export interface TrackingRow {
   no: string;
   dateIso: string;
   /** chalan: its LRs; slip: its own LR no. if one was typed (search only) */
-  lrs: { lrNo: string; obd: string }[];
+  lrs: { lrNo: string; obd: string; lrId?: string }[];
   transport: string;
   broker: string;
   vehicle: string;
@@ -45,7 +45,7 @@ export interface TrackingRow {
 }
 
 const TYPE_LABEL: Record<TrackingType, string> = { CHALAN: "Challan", SLIP: "Broker Slip" };
-const ADVANCED_KEYS = ["chalan", "slip", "lr", "vehicle", "obd", "transport", "broker", "pickup", "delivery", "status", "date_from", "date_to"];
+const ADVANCED_KEYS = ["chalan", "slip", "lr", "vehicle", "obd", "transport", "broker", "pickup", "delivery", "status"];
 
 const istDateTime = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", {
@@ -149,6 +149,8 @@ export function TrackingClient({
 
   const filters: FilterDef[] = [
     { type: "text", key: "q", label: "Search" },
+    // the trip date (chalan / slip date) — always visible, IST days
+    { type: "daterange", key: "date", label: "Date" },
     ...(advanced
       ? ([
           { type: "text", key: "chalan", label: "Challan No" },
@@ -169,7 +171,6 @@ export function TrackingClient({
               ...statuses.filter((s) => s !== TRACKING_OTHER).map((s) => ({ value: s, label: s })),
             ],
           },
-          { type: "daterange", key: "date", label: "Date" },
         ] as FilterDef[])
       : []),
   ];
@@ -353,7 +354,21 @@ export function TrackingClient({
             <tbody>
               {viewLrs?.lrs.map((l) => (
                 <tr key={l.lrNo}>
-                  <td className="border px-2 py-1">{l.lrNo}</td>
+                  <td className="border px-2 py-1">
+                    {l.lrId ? (
+                      <a
+                        className="text-primary hover:underline"
+                        href={`/print/lr/${l.lrId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Open LR print preview"
+                      >
+                        {l.lrNo}
+                      </a>
+                    ) : (
+                      l.lrNo
+                    )}
+                  </td>
                   <td className="border px-2 py-1">{l.obd || "—"}</td>
                 </tr>
               ))}
@@ -498,9 +513,13 @@ function TrackingRowView({
         </Badge>
       </td>
       <td className={`${cell} font-medium`}>
+        {/* the print preview, not the edit form */}
         <a
           className="text-primary hover:underline"
-          href={row.type === "CHALAN" ? `/chalan?id=${row.id}` : `/broker/slip?id=${row.id}`}
+          href={row.type === "CHALAN" ? `/print/chalan/${row.id}` : `/print/broker-slip/${row.id}`}
+          target="_blank"
+          rel="noreferrer"
+          title="Open print preview"
         >
           {row.no}
         </a>

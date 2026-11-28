@@ -67,6 +67,7 @@ export default async function FullVehicleTrackingPage({
                 include: {
                   lr: {
                     select: {
+                      id: true,
                       lrNo: true,
                       obdNo: true,
                       lrType: true,
@@ -134,6 +135,7 @@ export default async function FullVehicleTrackingPage({
           .filter((lr) => !lr.deletedAt && lr.lrType !== "CANCELLED" && lr.lrType !== "PAPER_CHANGE")
           .sort((a, b) => compareLrNo(a.lrNo, b.lrNo));
         const lrList = lrs.map((lr) => ({
+          lrId: lr.id,
           lrNo: lr.lrNo,
           obd: uniq([lr.obdNo ?? "", ...lr.invoices.map((i) => i.obdNo ?? "")]).join(", "),
         }));
