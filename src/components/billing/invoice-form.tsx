@@ -724,6 +724,7 @@ export function InvoiceForm({
       actualWt: lr.actualWt,
       chargeWt: lr.chargeWt,
       rate: lr.rate,
+      rateFixed: lr.rateFixed,
       amount: lr.amount,
     })),
     charges: charges

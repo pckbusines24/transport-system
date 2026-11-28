@@ -40,6 +40,8 @@ export interface InvoiceViewLr {
   actualWt: number;
   chargeWt: number;
   rate: number;
+  /** a Fixed-rate LR: its rate is the whole amount, so the Rate column reads FIXED */
+  rateFixed?: boolean;
   amount: number;
 }
 
@@ -170,7 +172,8 @@ const LR_COLUMNS: LrColumn[] = [
   },
   { header: "Net Wt", numeric: true, width: "w-[12mm]", nowrap: true, value: (lr) => lr.actualWt },
   { header: "Charged Wt", numeric: true, width: "w-[14mm]", nowrap: true, value: (lr) => lr.chargeWt },
-  { header: "Rate", numeric: true, width: "w-[11mm]", nowrap: true, value: (lr) => lr.rate },
+  // 13mm: room for "FIXED" plus the cell inset (was 11mm)
+  { header: "Rate", numeric: true, width: "w-[13mm]", nowrap: true, value: (lr) => (lr.rateFixed ? "FIXED" : lr.rate) },
   { header: "Freight Amt", numeric: true, width: "w-[19mm]", nowrap: true, value: (lr) => formatMoney(lr.amount) },
 ];
 

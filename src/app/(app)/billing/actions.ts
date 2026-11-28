@@ -35,6 +35,8 @@ export interface BillingPendingLr {
   consignee: string;
   material: string;
   rate: number;
+  /** any item on Fixed basis: its rate IS an amount — print FIXED, not a rate */
+  rateFixed: boolean;
   invoiceNo: string;
   unloadDate: string | null;
 }
@@ -126,7 +128,14 @@ async function decorateLrs(
     gateEntryNo: string | null;
     obdNo: string | null;
     invoiceNo: string | null;
-    items: { qty: unknown; actualWt: unknown; chargeWt: unknown; productName: string; rate: unknown }[];
+    items: {
+      qty: unknown;
+      actualWt: unknown;
+      chargeWt: unknown;
+      productName: string;
+      rate: unknown;
+      rateBasis: string;
+    }[];
   }[]
 ): Promise<BillingPendingLr[]> {
   const cityIds = Array.from(new Set(lrs.flatMap((l) => [l.sourceCityId, l.destCityId])));
@@ -165,6 +174,7 @@ async function decorateLrs(
       consignee: pmap.get(lr.consigneeId) ?? "",
       material: lr.items.map((i) => i.productName).filter(Boolean).join(", "),
       rate: lr.items.length ? Math.max(...lr.items.map((i) => toNum(String(i.rate)))) : 0,
+      rateFixed: lr.items.some((i) => i.rateBasis === "FIXED"),
       invoiceNo: lr.invoiceNo ?? "",
       unloadDate: pod?.unloadDate ? pod.unloadDate.toISOString() : null,
     };

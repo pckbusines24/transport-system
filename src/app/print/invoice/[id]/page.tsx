@@ -144,6 +144,7 @@ export default async function InvoicePrintPage({ params }: { params: { id: strin
         actualWt: roundWt(lr.items.reduce((s, i) => s + toNum(i.actualWt), 0)),
         chargeWt: roundWt(lr.items.reduce((s, i) => s + toNum(i.chargeWt), 0)),
         rate: lr.items.length ? Math.max(...lr.items.map((i) => toNum(i.rate))) : 0,
+        rateFixed: lr.items.some((i) => i.rateBasis === "FIXED"),
         amount: toNum(lr.total),
       })),
     charges: invoice.charges.map((c) => ({
