@@ -132,6 +132,29 @@ export async function syncSequenceTo(
 }
 
 /**
+ * After a delete: the counter becomes the highest number still in use + 1.
+ * Deleting the LATEST document therefore frees its number for the next one;
+ * deleting an older one changes nothing (the highest in use is the same), so
+ * a gap is never refilled. Only ever lowers the counter. Per-FY doc types
+ * only — a continuous series is never rewound.
+ */
+export async function rewindSequenceTo(
+  tx: Tx,
+  args: { firmId: string; fyId: string; docType: DocNumberType; highestUsed: number }
+): Promise<void> {
+  if (FY_CONTINUOUS.has(args.docType) || args.highestUsed < 1) return;
+  await tx.documentSequence.updateMany({
+    where: {
+      firmId: args.firmId,
+      fyId: args.fyId,
+      docType: args.docType,
+      next: { gt: args.highestUsed + 1 },
+    },
+    data: { next: args.highestUsed + 1 },
+  });
+}
+
+/**
  * Random unique document number: N random digits (never starting with 0),
  * re-rolled until `exists` reports it free. Uniqueness is ultimately
  * guaranteed by the DB constraint on the document table; this only avoids

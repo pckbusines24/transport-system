@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/session";
 import { withTenant } from "@/lib/db";
 import { authorize } from "@/lib/authz";
 import { audit } from "@/lib/audit";
-import { syncSequenceTo } from "@/lib/sequences";
+import { rewindSequenceTo, syncSequenceTo } from "@/lib/sequences";
 import { compareLrDateThenNo, toNum } from "@/lib/utils";
 import { podGroups } from "@/lib/pod-group";
 
@@ -502,6 +502,18 @@ export async function deletePod(
         // status unconditionally is safe
         await tx.lr.update({ where: { id: pod.lrId }, data: { status: "ON_CHALAN" } });
       }
+      // deleting the latest POD frees its number: the next suggestion becomes
+      // the highest number still in use + 1 ("45" and "45-2" both count as 45);
+      // an older POD's gap is left alone. Nothing left in the year: unchanged.
+      const remaining = await tx.pod.findMany({
+        where: { firmId: session.firmId, fyId: pod.fyId },
+        select: { docNo: true },
+      });
+      const highestUsed = remaining.reduce((m, r) => {
+        const n = parseInt(/(\d+)(?:-\d+)?$/.exec(r.docNo)?.[1] ?? "", 10);
+        return Number.isFinite(n) && n > m ? n : m;
+      }, 0);
+      await rewindSequenceTo(tx, { firmId: session.firmId, fyId: pod.fyId, docType: "POD", highestUsed });
       await audit(tx, session, { entity: "Pod", entityId: id, action: "DELETE", before: pod });
       return { ok: true as const };
     });
