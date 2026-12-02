@@ -4,9 +4,10 @@ import type { Session } from "@/lib/session";
 
 /**
  * POD remark group — the LRs that unload together: same live chalan AND same
- * consignee. Their POD Unload Date and Remark are kept identical: entering or
- * editing them on one LR's POD applies to every POD of the group. Everything
- * else on a POD (ack no, PO, gate entry, weights, file) stays per LR.
+ * consignee. Their POD Unload Date and Remark are filled in together when
+ * PODs are CONFIRMED (POD Confirmation); a later edit in the POD Register
+ * changes only that one POD. Everything else on a POD (ack no, PO, gate
+ * entry, weights, file) stays per LR.
  *
  * The group is derived, never stored: an LR with no live chalan is a group
  * of one, and an LR on a different consignee of the same truck is separate.

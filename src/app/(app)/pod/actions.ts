@@ -440,10 +440,12 @@ const podUpdateSchema = z.object({
   fileSize: z.number().int().optional().nullable(),
 });
 
-/** Edit an existing POD's details, and optionally attach / replace its file. */
+/** Edit an existing POD's details, and optionally attach / replace its file.
+ *  Only THIS POD changes: the Unload Date / Remark group fill happens when
+ *  PODs are confirmed together, never on a later correction of one. */
 export async function updatePod(
   input: unknown
-): Promise<{ ok: true; syncedLrNos: string[] } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = requireSession();
   await authorize(session, "pod", "edit");
   const parsed = podUpdateSchema.safeParse(input);
@@ -489,40 +491,11 @@ export async function updatePod(
         before,
         after,
       });
-      // an edit (clearing included) applies to the LR's whole POD group
-      const syncedLrNos = after.lrId
-        ? await syncPodGroup(
-            tx,
-            session,
-            after.lrId,
-            { unloadDate: after.unloadDate, remarks: after.remarks },
-            { onlyFilled: false }
-          )
-        : [];
-      return { ok: true as const, syncedLrNos };
+      return { ok: true as const };
     });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Update failed" };
   }
-}
-
-/** The other LRs whose POD shares this POD's Unload Date / Remark — for the
- *  edit dialog's "will also update" note. */
-export async function getPodGroupLrNos(podId: string): Promise<string[]> {
-  const session = requireSession();
-  await authorize(session, "pod", "view");
-  return withTenant(session.tenantId, async (tx) => {
-    const pod = await tx.pod.findFirst({ where: { id: podId, firmId: session.firmId }, select: { lrId: true } });
-    if (!pod?.lrId) return [];
-    const group = (await podGroups(tx, session.firmId, [pod.lrId])).get(pod.lrId);
-    const others = (group?.lrIds ?? []).filter((id) => id !== pod.lrId);
-    if (!others.length) return [];
-    const pods = await tx.pod.findMany({
-      where: { firmId: session.firmId, lrId: { in: others } },
-      select: { lr: { select: { lrNo: true } } },
-    });
-    return pods.map((p) => p.lr?.lrNo ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  });
 }
 
 /** Delete a POD; the LR returns to ON_CHALAN so a fresh POD can be uploaded. */
