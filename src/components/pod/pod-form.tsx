@@ -158,21 +158,21 @@ export function PodForm({ defaultDocNo, vehicleOptions: initialVehicles, initial
         if (prev[id]) return prev;
         const lr = pendingLrs.find((l) => l.id === id);
         const recWt = lr && lr.actualWt > 0 ? String(lr.actualWt) : "";
-        // Unload Date / Remark start as the group's: a selected line of the
-        // same group (same chalan + consignee), else its saved PODs
+        // Unload Date / Remark start as an already-ticked line's of the same
+        // chalan + consignee (filled together in this save); else blank —
+        // PODs saved earlier never prefill a new one
         const mate = lr
           ? pendingLrs.find((l) => l.id !== id && l.groupKey === lr.groupKey && selected[l.id] && prev[l.id])
           : undefined;
         const fromMate = mate ? prev[mate.id] : undefined;
-        const groupDate = lr?.groupUnloadDate ? new Date(lr.groupUnloadDate) : null;
         return {
           ...prev,
           [id]: {
             ...emptyLine(),
             recWt,
-            unloadDateText: fromMate?.unloadDateText ?? (groupDate ? formatDate(groupDate) : ""),
-            unloadDate: fromMate?.unloadDate ?? (groupDate ? groupDate.toISOString() : null),
-            remarks: fromMate?.remarks ?? lr?.groupRemarks ?? "",
+            unloadDateText: fromMate?.unloadDateText ?? "",
+            unloadDate: fromMate?.unloadDate ?? null,
+            remarks: fromMate?.remarks ?? "",
           },
         };
       });

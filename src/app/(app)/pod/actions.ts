@@ -8,7 +8,7 @@ import { authorize } from "@/lib/authz";
 import { audit } from "@/lib/audit";
 import { syncSequenceTo } from "@/lib/sequences";
 import { compareLrDateThenNo, toNum } from "@/lib/utils";
-import { podGroups, podGroupValues, syncPodGroup } from "@/lib/pod-group";
+import { podGroups } from "@/lib/pod-group";
 
 export interface PodPendingLr {
   cargoType?: string;
@@ -26,11 +26,8 @@ export interface PodPendingLr {
   rate: number;
   /** remarks entered on the LR */
   remarks: string;
-  /** POD remark group (same chalan + consignee) — Unload Date / Remark are shared */
+  /** same chalan + consignee: ticked together, these share Unload Date / Remark */
   groupKey: string;
-  /** the group's current POD Unload Date / Remark, to prefill this LR */
-  groupUnloadDate: string | null;
-  groupRemarks: string;
 }
 
 function mapLr(lr: {
@@ -45,8 +42,6 @@ function mapLr(lr: {
   billedName: string;
   cargoType?: string;
   groupKey: string;
-  groupUnloadDate: Date | null;
-  groupRemarks: string;
 }): PodPendingLr {
   return {
     id: lr.id,
@@ -62,8 +57,6 @@ function mapLr(lr: {
     rate: lr.items.length ? Math.max(...lr.items.map((i) => toNum(String(i.rate)))) : 0,
     remarks: lr.remarks?.trim() ?? "",
     groupKey: lr.groupKey,
-    groupUnloadDate: lr.groupUnloadDate ? lr.groupUnloadDate.toISOString() : null,
-    groupRemarks: lr.groupRemarks,
   };
 }
 
@@ -188,15 +181,11 @@ async function withNames(
 ): Promise<PodPendingLr[]> {
   const cityIds = Array.from(new Set(lrs.flatMap((l) => [l.sourceCityId, l.destCityId])));
   const partyIds = Array.from(new Set(lrs.map((l) => l.billToId ?? l.consignorId)));
-  const [cities, parties, groups, groupValues] = await withTenant(tenantId, async (tx) => {
-    const groups = await podGroups(tx, firmId, lrs.map((l) => l.id));
-    return [
-      await tx.city.findMany({ where: { id: { in: cityIds } } }),
-      await tx.party.findMany({ where: { id: { in: partyIds } } }),
-      groups,
-      await podGroupValues(tx, firmId, groups),
-    ] as const;
-  });
+  const [cities, parties, groups] = await withTenant(tenantId, async (tx) => [
+    await tx.city.findMany({ where: { id: { in: cityIds } } }),
+    await tx.party.findMany({ where: { id: { in: partyIds } } }),
+    await podGroups(tx, firmId, lrs.map((l) => l.id)),
+  ] as const);
   const cityMap = new Map(cities.map((c) => [c.id, c.name]));
   const partyMap = new Map(parties.map((p) => [p.id, p.name]));
   return lrs.map((lr) =>
@@ -206,8 +195,6 @@ async function withNames(
       destCity: { name: cityMap.get(lr.destCityId) ?? "" },
       billedName: partyMap.get(lr.billToId ?? lr.consignorId) ?? "",
       groupKey: groups.get(lr.id)?.key ?? `lr:${lr.id}`,
-      groupUnloadDate: groupValues.get(lr.id)?.unloadDate ?? null,
-      groupRemarks: groupValues.get(lr.id)?.remarks ?? "",
     })
   );
 }
@@ -310,18 +297,13 @@ export async function savePodBatch(
   try {
     return await withTenant(session.tenantId, async (tx) => {
       const ids: string[] = [];
-      // a blank Unload Date / Remark takes the group's (same chalan + consignee)
-      const groupValues = await podGroupValues(
-        tx,
-        session.firmId,
-        await podGroups(tx, session.firmId, data.lines.map((l) => l.lrId))
-      );
-      const synced: { lrId: string; unloadDate: Date | null; remarks: string | null }[] = [];
+      // each save stands alone: a POD takes exactly what its line says (the
+      // screen fills ticked lines of one chalan + consignee alike) and PODs
+      // saved earlier are never touched
       for (let i = 0; i < data.lines.length; i++) {
         const line = data.lines[i];
-        const gv = groupValues.get(line.lrId);
-        const unloadDate = line.unloadDate ? new Date(line.unloadDate) : (gv?.unloadDate ?? null);
-        const lineRemarks = line.remarks || gv?.remarks || null;
+        const unloadDate = line.unloadDate ? new Date(line.unloadDate) : null;
+        const lineRemarks = line.remarks || null;
         const lr = await tx.lr.findFirst({
           where: { id: line.lrId, firmId: session.firmId, deletedAt: null },
           include: { items: true, pods: true },
@@ -398,12 +380,6 @@ export async function savePodBatch(
           after: pod,
         });
         ids.push(pod.id);
-        synced.push({ lrId: lr.id, unloadDate, remarks: lineRemarks });
-      }
-      // what was entered now applies to the rest of each LR's group (PODs
-      // confirmed earlier too); a blank is never pushed onto the group
-      for (const s of synced) {
-        await syncPodGroup(tx, session, s.lrId, s, { onlyFilled: true });
       }
       await syncSequenceTo(tx, {
         tenantId: session.tenantId,
